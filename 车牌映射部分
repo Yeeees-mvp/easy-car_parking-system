@@ -1,0 +1,97 @@
+module map_table(
+input wire clk,
+input wire rst_n,
+input wire [55:0] license_in,
+input wire cmd_write,
+input wire cmd_read,
+output reg [6:0] addr_out,
+output reg hit,
+output reg full
+    );
+reg [55:0] license_table [127:0];
+reg [127:0] valid_table;
+reg [6:0] search_cnt;
+reg [6:0] find_addr;
+reg find_hit;
+reg [6:0] wr_ptr;
+reg wr_find_en;
+reg [6:0] wr_alloc_addr;
+reg wr_alloc_flag;
+always @(*) begin
+    full = &valid_table;
+end
+always @(negedge rst_n) begin
+    valid_table <= 128'd0;
+    addr_out <= 7'd0;
+    hit <= 1'b0;
+end
+always @(posedge clk or negedge rst_n) begin
+    if(!rst_n) begin
+        search_cnt <= 7'd0;
+        find_hit <= 1'b0;
+        find_addr <= 7'd0;
+    end
+    else begin
+        if(!cmd_write && !cmd_read) begin
+            search_cnt <= 7'd0;
+            find_hit <= 1'b0;
+        end
+        else begin
+            if(search_cnt <127 && !find_hit) begin
+                if(valid_table[search_cnt] && license_table[search_cnt]==license_in) begin
+                    find_hit <= 1'b1;
+                    find_addr <= search_cnt;
+                end
+                search_cnt <= search_cnt+1'b1;
+            end
+        end
+    end
+end
+always @(posedge clk or negedge rst_n) begin
+    if(!rst_n) begin
+        wr_ptr <= 7'd0;
+        wr_find_en <= 1'b0;
+    end
+    else if(wr_find_en) begin
+        if(!valid_table[wr_ptr]) begin
+            license_table[wr_ptr] <= license_in;
+            valid_table[wr_ptr] <= 1'b1;
+            wr_alloc_addr <= wr_ptr;
+            wr_alloc_flag <= 1'b1;
+            wr_find_en <= 1'b0;
+        end
+        else begin
+            wr_ptr <= wr_ptr+1'b1;
+        end
+    end
+end
+always @(posedge clk or negedge rst_n) begin
+    if(!rst_n) begin
+        addr_out <= 7'd0;
+        hit <= 1'b0;
+    end
+    else begin
+        addr_out <= 7'd0;
+        hit <= find_hit;
+        if(cmd_write) begin
+            if(find_hit) begin
+                addr_out <= find_addr;
+            end
+            else if(!full) begin
+            wr_find_en <= 1'b1;
+            wr_ptr <= 7'd0;
+            end
+            if(wr_alloc_flag) begin
+                addr_out <= wr_alloc_addr;
+                wr_alloc_flag <=1'b0;
+            end
+        end
+        else if(cmd_read) begin
+            if(find_hit) begin
+                addr_out <= find_addr;
+                valid_table[find_addr] <= 1'b0;
+            end
+        end
+    end
+end
+endmodule

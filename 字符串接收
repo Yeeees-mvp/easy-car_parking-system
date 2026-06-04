@@ -1,0 +1,67 @@
+module char_buffer(
+    input               clk_in,
+    input               rst_n_in,
+    
+    input               key_state,      // 按键有效
+    input       [7:0]   key_ascii,      // ASCII
+    input               input_done,     // 回车脉冲
+    
+    // 7 位车牌输出（固定长度）
+    output reg  [7:0]   car0,
+    output reg  [7:0]   car1,
+    output reg  [7:0]   car2,
+    output reg  [7:0]   car3,
+    output reg  [7:0]   car4,
+    output reg  [7:0]   car5,
+    output reg  [7:0]   car6,
+    
+    output reg          ok              // 7位输入完成 → 高电平保持
+);
+
+reg [3:0] cnt;  // 计数 0~7
+reg key_state_r; // 打一拍，用来检测上升沿
+always @(posedge clk_in or negedge rst_n_in) begin
+    if(!rst_n_in) begin
+        cnt <= 0;
+        ok  <= 0;
+        car0<=0;car1<=0;car2<=0;car3<=0;car4<=0;car5<=0;car6<=0;
+        key_state_r <= 0;
+    end
+    else begin
+            key_state_r <= key_state;
+        end
+    end
+ wire key_state_pulse = key_state && ~key_state_r;
+    
+    always @(posedge clk_in or negedge rst_n_in) begin
+        if(!rst_n_in) begin
+            cnt <= 0;
+            ok  <= 0;
+            car0<=0;car1<=0;car2<=0;car3<=0;car4<=0;car5<=0;car6<=0;
+        end
+        
+        // 按回车 → 只有输满7位才确认
+        else if(input_done) begin
+            if(cnt == 7) begin
+                ok <= 1;   // 7位输入完成！
+            end
+            cnt <= 0;      // 重新开始输入
+        end
+    
+    // 依次存 7 个字符
+    else if(key_state_pulse && cnt < 7) begin
+        case(cnt)
+            0: car0 <= key_ascii;
+            1: car1 <= key_ascii;
+            2: car2 <= key_ascii;
+            3: car3 <= key_ascii;
+            4: car4 <= key_ascii;
+            5: car5 <= key_ascii;
+            6: car6 <= key_ascii;
+        endcase
+        cnt <= cnt + 1;
+        ok  <= 0;
+    end
+end
+
+endmodule
